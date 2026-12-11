@@ -1,5 +1,12 @@
 # dns-sinkhole: design
 
+> **Scope decision (2026-12-11): the MVP is laptop mode only (Track A0).** The Mac uses the sinkhole as its own DNS on any network. Phones, DoH/DoT, tokens and AWS (A1, Track B) are deferred. Everything below still describes the full design.
+>
+> Laptop-mode facts found while building it:
+> - macOS refuses an unprivileged bind on `127.0.0.1:53`, so it runs as a root launchd daemon, as AdGuard Home does on macOS.
+> - Once it is the system resolver it can't look up its own upstream's name. The upstream is therefore `https://9.9.9.9/dns-query`, which is valid because Quad9's certificate lists the IP.
+> - After a reboot the blocklist host can't be resolved until the server is listening. Startup uses the cached list and retries every minute.
+
 Status: draft, 2026-12-11. Nothing in here is built yet. Facts marked **(verified)** were read from primary docs or source on 2026-12-11; **(unverified)** means a secondary source or memory, to be checked during the build.
 
 ---

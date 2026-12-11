@@ -139,3 +139,22 @@ func TestReloadWritesCache(t *testing.T) {
 		t.Fatalf("cache not written: %v", err)
 	}
 }
+
+func TestAllowlistFollowsFileEdits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "allow.txt")
+	ls := &Lists{allowPath: path}
+	if _, err := ls.ReloadAllow(); err != nil || ls.Allowed("x.example") {
+		t.Fatalf("missing file should mean empty allowlist (err=%v)", err)
+	}
+	os.WriteFile(path, []byte("x.example\n"), 0o600)
+	if changed, _ := ls.ReloadAllow(); !changed || !ls.Allowed("a.x.example") {
+		t.Fatal("new file not picked up")
+	}
+	if changed, _ := ls.ReloadAllow(); changed {
+		t.Fatal("unchanged file reloaded")
+	}
+	os.Remove(path)
+	if changed, _ := ls.ReloadAllow(); !changed || ls.Allowed("x.example") {
+		t.Fatal("deleted file should clear the allowlist")
+	}
+}

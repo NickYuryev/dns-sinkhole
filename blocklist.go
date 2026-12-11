@@ -143,6 +143,7 @@ type Lists struct {
 	source     string // file path or http(s) URL
 	cachePath  string // last good download, used when the URL is unreachable at startup
 	allowPath  string
+	allowMod   time.Time // only touched by the goroutine that reloads
 	minDomains int
 }
 
@@ -150,12 +151,8 @@ func (ls *Lists) Blocked(name string) bool { return ls.block.Load().Contains(nam
 func (ls *Lists) Allowed(name string) bool { return ls.allow.Load().Contains(name) }
 
 func (ls *Lists) Reload(ctx context.Context) error {
-	if ls.allowPath != "" {
-		if a, err := LoadListFile(ls.allowPath); err == nil {
-			ls.allow.Store(a)
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("allowlist: %w", err)
-		}
+	if _, err := ls.ReloadAllow(); err != nil {
+		return err
 	}
 	l, err := ls.loadBlock(ctx)
 	if err == nil && l.Len() < ls.minDomains {
@@ -176,6 +173,34 @@ func (ls *Lists) Reload(ctx context.Context) error {
 	}
 	ls.block.Store(l)
 	return err
+}
+
+// ReloadAllow re-reads the allowlist if its file changed since the last read,
+// so editing the file is enough: no signal, no root.
+func (ls *Lists) ReloadAllow() (bool, error) {
+	if ls.allowPath == "" {
+		return false, nil
+	}
+	st, err := os.Stat(ls.allowPath)
+	if errors.Is(err, os.ErrNotExist) {
+		changed := ls.allow.Load().Len() > 0
+		ls.allow.Store(nil)
+		ls.allowMod = time.Time{}
+		return changed, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("allowlist: %w", err)
+	}
+	if st.ModTime().Equal(ls.allowMod) && ls.allow.Load() != nil {
+		return false, nil
+	}
+	a, err := LoadListFile(ls.allowPath)
+	if err != nil {
+		return false, fmt.Errorf("allowlist: %w", err)
+	}
+	ls.allow.Store(a)
+	ls.allowMod = st.ModTime()
+	return true, nil
 }
 
 func (ls *Lists) loadBlock(ctx context.Context) (*List, error) {
