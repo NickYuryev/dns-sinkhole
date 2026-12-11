@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 
@@ -42,10 +41,9 @@ var (
 	})
 )
 
-func startMetricsServer(port int) {
+func startMetricsServer(addr string) {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.Handler())
-	addr := fmt.Sprintf(":%d", port)
 	log.Printf("metrics listening on %s", addr)
 	go func() {
 		srv := &http.Server{Addr: addr, Handler: mux}

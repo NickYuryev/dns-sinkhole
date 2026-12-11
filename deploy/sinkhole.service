@@ -5,7 +5,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/sinkhole --port=53 --blocklist=/etc/sinkhole/blocklist.txt
+# The blocklist refreshes itself every 24h; `systemctl reload sinkhole` forces it now.
+ExecStart=/usr/local/bin/sinkhole --listen=127.0.0.1:53 --list-cache=${STATE_DIRECTORY}/blocklist.cache --allowlist=/etc/sinkhole/allowlist.txt
+ExecReload=/bin/kill -HUP $MAINPID
+StateDirectory=sinkhole
 Restart=on-failure
 RestartSec=5
 DynamicUser=yes

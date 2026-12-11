@@ -1,4 +1,4 @@
-.PHONY: build test bench lint run clean download-blocklist
+.PHONY: build test bench lint run clean
 
 build:
 	go build -o bin/sinkhole .
@@ -13,10 +13,7 @@ lint:
 	go vet ./...
 
 run: build
-	./bin/sinkhole --blocklist=blocklist.txt --verbose
+	./bin/sinkhole --verbose
 
 clean:
 	rm -rf bin/
-
-download-blocklist:
-	curl -sL https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts -o blocklist.txt

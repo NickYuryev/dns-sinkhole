@@ -1,23 +1,33 @@
 # dns-sinkhole
 
-A small DNS resolver that drops ad and malware domains before they ever leave the network.
+A small DNS resolver that blocks ad and tracker domains, subdomains included, before they leave the network.
+
+> Work in progress. Encrypted DNS for phones (DoH/DoT), per-user tokens and a web page are next; see [docs/design.md](docs/design.md).
 
 ## How it works
 
-The server listens for UDP DNS queries, checks the queried name against a hosts-format blocklist (StevenBlack by default), and returns `NXDOMAIN` for any match. Everything else is forwarded to an upstream resolver and the response is cached using the TTL from the answer. A Bloom filter sits in front of the sorted domain list so misses cost almost nothing.
+Each query goes through these checks in order:
+
+1. The allowlist always wins.
+2. The blocklist is checked by suffix, so listing `doubleclick.net` also blocks `stats.g.doubleclick.net`. Hosts-file entries match exactly, as in AdGuard Home.
+3. Blocked names get `0.0.0.0` / `::` (other record types get an empty answer), with a 10-second TTL and the EDNS "Blocked" error code.
+4. Everything else is forwarded to an upstream resolver over DNS-over-HTTPS (Quad9 by default). The client's subnet is never sent.
+5. Answers that alias a tracker through a CNAME are blocked too.
+6. Answers are kept in a bounded cache whose TTLs count down.
+
+The blocklist is HaGeZi Multi PRO by default. It is refreshed every 24 hours in place, and on `SIGHUP`. A failed download, an HTML error page, an empty file or a list under `--min-domains` is rejected and the previous list stays live. The last good copy is kept on disk for the next start.
 
 ## Quick start
 
 ```
-make download-blocklist
 make run
 ```
 
 In another shell:
 
 ```
-dig @127.0.0.1 -p 8053 example.com          # resolves normally
-dig @127.0.0.1 -p 8053 googleadservices.com  # NXDOMAIN
+dig @127.0.0.1 -p 8053 example.com               # resolves normally
+dig @127.0.0.1 -p 8053 stats.g.doubleclick.net   # 0.0.0.0
 ```
 
 Metrics are at `http://127.0.0.1:9090/metrics`.
@@ -26,24 +36,15 @@ Metrics are at `http://127.0.0.1:9090/metrics`.
 
 | Flag | Default | Purpose |
 |---|---|---|
-| `--port` | `8053` | UDP port for DNS |
-| `--metrics-port` | `9090` | TCP port for Prometheus |
-| `--upstream` | `1.1.1.1:53` | Upstream DNS resolver |
-| `--blocklist` | `./blocklist.txt` | Path or `http(s)://` URL to a hosts-format blocklist |
-| `--verbose` | `false` | Log every query |
-
-## Docker
-
-```
-docker build -t dns-sinkhole .
-docker run --rm -p 8053:8053/udp -p 9090:9090 dns-sinkhole
-```
-
-The image is multi-stage and ships a static binary on top of Alpine.
-
-## Deployment
-
-See `deploy/` for a systemd service, a nightly timer that refreshes the blocklist, and a logrotate config. Binding to port 53 as an unprivileged user needs `CAP_NET_BIND_SERVICE`, which the unit already sets.
+| `--listen` | `127.0.0.1:8053` | Plain DNS, UDP and TCP. Don't expose it to the internet. |
+| `--metrics-listen` | `127.0.0.1:9090` | Prometheus |
+| `--upstream` | `https://dns.quad9.net/dns-query` | DoH URL or `host:port` |
+| `--blocklist` | HaGeZi Multi PRO | Path or URL; domain, hosts or `\|\|x^` format |
+| `--list-cache` | `./blocklist.cache` | Last good download |
+| `--allowlist` | `./allowlist.txt` | Optional, one domain per line |
+| `--min-domains` | `1000` | Reject smaller lists |
+| `--refresh` | `24h` | Blocklist refresh interval |
+| `--verbose` | `false` | Log blocks and upstream errors |
 
 ## Testing
 
