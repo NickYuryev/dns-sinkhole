@@ -6,8 +6,9 @@ COPY . .
 RUN CGO_ENABLED=0 go build -o /sinkhole .
 
 FROM alpine:3.20
+RUN apk add --no-cache ca-certificates
 COPY --from=build /sinkhole /sinkhole
-COPY blocklist.txt /blocklist.txt
-EXPOSE 8053/udp 9090/tcp
+VOLUME /data
+EXPOSE 8053/udp 8053/tcp 9090/tcp
 ENTRYPOINT ["/sinkhole"]
-CMD ["--blocklist=/blocklist.txt"]
+CMD ["--listen=0.0.0.0:8053", "--metrics-listen=0.0.0.0:9090", "--list-cache=/data/blocklist.cache", "--allowlist=/data/allowlist.txt"]
