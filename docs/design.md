@@ -48,7 +48,7 @@ These are confirmed by reading or running the code on `main` (`ff9cf30`):
 | 10 | Plain DNS on port 53, no auth, no rate limit | On a public host this is an open resolver, usable for amplification attacks. |
 | 11 | No allowlist, no UI, no per-client view | When a site breaks, the user can do nothing. |
 
-The Bloom filter plus sorted slice is fine. It stays, extended to suffix lookups.
+The old Bloom filter plus sorted slice was replaced by a hash set walked label by label for suffix lookups (`blocklist.go`): about 150 ns a lookup on a 250k list (`docs/evidence/throughput.md`).
 
 ---
 
@@ -91,7 +91,7 @@ The Bloom filter plus sorted slice is fine. It stays, extended to suffix lookups
  Android ─DoT :853 SNI <token>.dns.d──┤      one Go binary on one small instance
  home LAN ─UDP/TCP :53 (LAN only)─────┤
                                        v
-   identify token ─> rate limit ─> special names ─> allowlist ─> blocklist (suffix, bloom)
+   identify token ─> rate limit ─> special names ─> allowlist ─> blocklist (suffix, hash set)
                                                                      │ miss
                                                          cache (LRU) ┤
                                                                      │ miss
