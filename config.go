@@ -23,7 +23,7 @@ func parseFlags() Config {
 	var c Config
 	flag.StringVar(&c.Listen, "listen", "127.0.0.1:8053", "address for plain DNS (UDP and TCP); never expose this publicly")
 	flag.StringVar(&c.MetricsListen, "metrics-listen", "127.0.0.1:9090", "address for Prometheus metrics")
-	flag.StringVar(&c.Upstream, "upstream", "https://dns.quad9.net/dns-query", "upstream resolver: a DoH URL or host:port")
+	flag.StringVar(&c.Upstream, "upstream", "https://9.9.9.9/dns-query", "upstream resolver: a DoH URL or host:port (an IP URL needs no lookup, so it works when this server is the system resolver)")
 	flag.StringVar(&c.Blocklist, "blocklist", defaultBlocklist, "path or http(s) URL of the blocklist (domains, hosts or ||x^ format)")
 	flag.StringVar(&c.ListCache, "list-cache", "./blocklist.cache", "where the last good downloaded blocklist is kept")
 	flag.StringVar(&c.Allowlist, "allowlist", "./allowlist.txt", "domains that are never blocked, subdomains included (optional file)")

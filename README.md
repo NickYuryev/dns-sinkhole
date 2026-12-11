@@ -2,7 +2,7 @@
 
 A small DNS resolver that blocks ad and tracker domains, subdomains included, before they leave the network.
 
-> Work in progress. Encrypted DNS for phones (DoH/DoT), per-user tokens and a web page are next; see [docs/design.md](docs/design.md).
+> Current version: laptop mode, where a Mac uses it as its own DNS on any network. Serving phones over DoH/DoT comes later; see [docs/design.md](docs/design.md).
 
 ## How it works
 
@@ -32,13 +32,33 @@ dig @127.0.0.1 -p 8053 stats.g.doubleclick.net   # 0.0.0.0
 
 Metrics are at `http://127.0.0.1:9090/metrics`.
 
+## Laptop mode (macOS)
+
+```
+make laptop-install                         # once; asks for your password
+make laptop-on                              # this Mac now resolves through it
+make laptop-off                             # your previous DNS settings are back
+scripts/laptop.sh status                    # on or off, blocking?, query counts
+scripts/laptop.sh allow example.com         # a site broke: never block it
+sudo scripts/laptop.sh uninstall            # remove everything
+```
+
+`install` adds a launchd daemon on `127.0.0.1:53`. Root is needed because macOS only lets root listen on port 53, which is also how AdGuard Home installs. The daemon does nothing until DNS points at it.
+
+`on` and `off` only flip the Mac's DNS setting, so they need no password. `on` refuses if the daemon isn't answering, saves your current DNS settings, then points every network service at it. `off` puts the saved settings back. The allowlist file is yours, and the daemon re-reads it within 2 seconds of a change.
+
+Known limits:
+- Internal names that only your university or office DNS knows won't resolve while it is on, because queries go to Quad9.
+- VPN apps that set their own DNS bypass it.
+- Safari with iCloud Private Relay on bypasses it.
+
 ## Configuration
 
 | Flag | Default | Purpose |
 |---|---|---|
 | `--listen` | `127.0.0.1:8053` | Plain DNS, UDP and TCP. Don't expose it to the internet. |
 | `--metrics-listen` | `127.0.0.1:9090` | Prometheus |
-| `--upstream` | `https://dns.quad9.net/dns-query` | DoH URL or `host:port` |
+| `--upstream` | `https://9.9.9.9/dns-query` (Quad9) | DoH URL or `host:port` |
 | `--blocklist` | HaGeZi Multi PRO | Path or URL; domain, hosts or `\|\|x^` format |
 | `--list-cache` | `./blocklist.cache` | Last good download |
 | `--allowlist` | `./allowlist.txt` | Optional, one domain per line |

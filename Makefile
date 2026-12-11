@@ -1,4 +1,4 @@
-.PHONY: build test bench lint run clean
+.PHONY: build test bench lint run clean laptop-install laptop-on laptop-off
 
 build:
 	go build -o bin/sinkhole .
@@ -17,3 +17,13 @@ run: build
 
 clean:
 	rm -rf bin/
+
+# Laptop mode: install once (asks for your password), then switch on and off freely.
+laptop-install: build
+	sudo scripts/laptop.sh install
+
+laptop-on:
+	scripts/laptop.sh on
+
+laptop-off:
+	scripts/laptop.sh off
