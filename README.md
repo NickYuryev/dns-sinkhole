@@ -47,6 +47,21 @@ sudo scripts/laptop.sh uninstall            # remove everything
 
 `on` and `off` only flip the Mac's DNS setting, so they need no password. `on` refuses if the daemon isn't answering, saves your current DNS settings, then points every network service at it. `off` puts the saved settings back. The allowlist file is yours, and the daemon re-reads it within 2 seconds of a change.
 
+### The app
+
+```
+make app                                    # builds bin/Sinkhole.app; needs Xcode's command line tools
+open bin/Sinkhole.app
+```
+
+One switch turns blocking on and off. Beside it, the path a lookup takes is drawn live: click any stop to see what went through it, allow or block a name from there, or edit your own lists. "Trace a domain" shows where one name would end up and why. Closing the window leaves blocking as it is.
+
+The window is a small Swift shell around `sinkhole app`, which serves the page on a random loopback port, runs as you rather than root, and exits with the window. It turns away requests from other websites. `./bin/sinkhole app` serves the same page to a browser.
+
+If you installed the daemon before the app existed, run `make laptop-install` again to get the live view and your own blocklist.
+
+For the live view the daemon keeps the last 300 lookups in memory, never on disk. Any program on this Mac can read them at `/status` on the metrics port; nothing outside it can.
+
 Known limits:
 - Internal names that only your university or office DNS knows won't resolve while it is on, because queries go to Quad9.
 - VPN apps that set their own DNS bypass it.
@@ -62,6 +77,7 @@ Known limits:
 | `--blocklist` | HaGeZi Multi PRO | Path or URL; domain, hosts or `\|\|x^` format |
 | `--list-cache` | `./blocklist.cache` | Last good download |
 | `--allowlist` | `./allowlist.txt` | Optional, one domain per line |
+| `--custom-blocklist` | none | Optional, your own additions, one domain per line |
 | `--min-domains` | `1000` | Reject smaller lists |
 | `--refresh` | `24h` | Blocklist refresh interval |
 | `--verbose` | `false` | Log blocks and upstream errors |

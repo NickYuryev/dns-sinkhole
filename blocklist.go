@@ -137,21 +137,26 @@ func fetchList(ctx context.Context, url string) ([]byte, error) {
 // Lists holds the live blocklist and allowlist. Reload never leaves the server
 // without a list: a bad download keeps the previous one.
 type Lists struct {
-	block atomic.Pointer[List]
-	allow atomic.Pointer[List]
+	block  atomic.Pointer[List] // the downloaded list
+	custom atomic.Pointer[List] // your own additions
+	allow  atomic.Pointer[List]
 
 	source     string // file path or http(s) URL
 	cachePath  string // last good download, used when the URL is unreachable at startup
 	allowPath  string
 	allowMod   time.Time // only touched by the goroutine that reloads
+	customPath string
+	customMod  time.Time // likewise
 	minDomains int
 }
 
-func (ls *Lists) Blocked(name string) bool { return ls.block.Load().Contains(name) }
+func (ls *Lists) Blocked(name string) bool {
+	return ls.custom.Load().Contains(name) || ls.block.Load().Contains(name)
+}
 func (ls *Lists) Allowed(name string) bool { return ls.allow.Load().Contains(name) }
 
 func (ls *Lists) Reload(ctx context.Context) error {
-	if _, err := ls.ReloadAllow(); err != nil {
+	if _, err := ls.ReloadUser(); err != nil {
 		return err
 	}
 	l, err := ls.loadBlock(ctx)
@@ -175,31 +180,43 @@ func (ls *Lists) Reload(ctx context.Context) error {
 	return err
 }
 
-// ReloadAllow re-reads the allowlist if its file changed since the last read,
-// so editing the file is enough: no signal, no root.
-func (ls *Lists) ReloadAllow() (bool, error) {
-	if ls.allowPath == "" {
+// ReloadUser re-reads the allowlist and the custom blocklist if their files
+// changed since the last read, so editing them is enough: no signal, no root.
+func (ls *Lists) ReloadUser() (bool, error) {
+	allow, err := reloadFile(ls.allowPath, &ls.allow, &ls.allowMod)
+	if err != nil {
+		return false, fmt.Errorf("allowlist: %w", err)
+	}
+	custom, err := reloadFile(ls.customPath, &ls.custom, &ls.customMod)
+	if err != nil {
+		return allow, fmt.Errorf("custom blocklist: %w", err)
+	}
+	return allow || custom, nil
+}
+
+func reloadFile(path string, list *atomic.Pointer[List], mod *time.Time) (bool, error) {
+	if path == "" {
 		return false, nil
 	}
-	st, err := os.Stat(ls.allowPath)
+	st, err := os.Stat(path)
 	if errors.Is(err, os.ErrNotExist) {
-		changed := ls.allow.Load().Len() > 0
-		ls.allow.Store(nil)
-		ls.allowMod = time.Time{}
+		changed := list.Load().Len() > 0
+		list.Store(nil)
+		*mod = time.Time{}
 		return changed, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("allowlist: %w", err)
+		return false, err
 	}
-	if st.ModTime().Equal(ls.allowMod) && ls.allow.Load() != nil {
+	if st.ModTime().Equal(*mod) && list.Load() != nil {
 		return false, nil
 	}
-	a, err := LoadListFile(ls.allowPath)
+	l, err := LoadListFile(path)
 	if err != nil {
-		return false, fmt.Errorf("allowlist: %w", err)
+		return false, err
 	}
-	ls.allow.Store(a)
-	ls.allowMod = st.ModTime()
+	list.Store(l)
+	*mod = st.ModTime()
 	return true, nil
 }
 

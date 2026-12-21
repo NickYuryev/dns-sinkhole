@@ -41,9 +41,10 @@ var (
 	})
 )
 
-func startMetricsServer(addr string) {
+func startMetricsServer(addr string, s *Server) {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.Handler())
+	mux.Handle("/status", s.statusHandler())
 	log.Printf("metrics listening on %s", addr)
 	go func() {
 		srv := &http.Server{Addr: addr, Handler: mux}

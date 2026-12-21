@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Sinkhole</title>
+<meta name="description" content="Turn ad and tracker blocking on or off, and watch each lookup travel.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body data-power="unknown">
+<svg class="symbols" aria-hidden="true">
+  <symbol id="i-mac" viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="10.5" rx="1.8"/><path d="M2.5 19h19"/></symbol>
+  <symbol id="i-allow" viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.4c0 4.3-2.9 7.7-7 9.4-4.1-1.7-7-5.1-7-9.4V6z"/><path d="m8.9 12 2.2 2.2 4-4.3"/></symbol>
+  <symbol id="i-block" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+  <symbol id="i-cache" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-11M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/></symbol>
+  <symbol id="i-quad9" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-router" viewBox="0 0 24 24"><rect x="3.5" y="13" width="17" height="6.5" rx="2"/><path d="M7 16.25h.01M10.5 16.25h.01M8.2 9.3a5.4 5.4 0 0 1 7.6 0M5.6 6.5a9.1 9.1 0 0 1 12.8 0"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+</svg>
+
+<aside class="rail" aria-label="Power and totals">
+  <h1>Sinkhole</h1>
+  <button id="power" class="power" type="button" role="switch" aria-checked="false" aria-label="Block ads and trackers" aria-describedby="power-title power-sub" disabled><span class="knob"></span></button>
+  <p id="power-title" class="power-title">Checking…</p>
+  <p id="power-sub" class="power-sub"></p>
+  <p id="notice" class="notice" role="status" hidden></p>
+  <dl class="totals">
+    <div><dt>Lookups</dt><dd id="t-all">0</dd></div>
+    <div><dt>Blocked</dt><dd id="t-blocked">0</dd></div>
+    <div><dt>From cache</dt><dd id="t-cache">0</dd></div>
+  </dl>
+  <p class="fine">Counted since the service last started. Blocking keeps running after you close this window.</p>
+</aside>
+
+<main>
+  <form id="trace" class="trace" role="search" novalidate>
+    <svg aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="trace-name" type="text" aria-label="Trace a domain" placeholder="Trace a domain, like example.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button type="submit" class="btn">Trace</button>
+  </form>
+
+  <section id="stage" class="stage" aria-label="How a lookup travels">
+    <svg id="edges" aria-hidden="true"></svg>
+    <div id="pulses" aria-hidden="true"></div>
+    <button type="button" class="node" data-node="mac"><span class="disc"><svg aria-hidden="true"><use href="#i-mac"/></svg></span><b>This Mac</b><small></small></button>
+    <button type="button" class="node" data-node="allow"><span class="disc"><svg aria-hidden="true"><use href="#i-allow"/></svg></span><b>Allowlist</b><small></small></button>
+    <button type="button" class="node" data-node="block"><span class="disc"><svg aria-hidden="true"><use href="#i-block"/></svg></span><b>Blocklist</b><small></small></button>
+    <button type="button" class="node" data-node="cache"><span class="disc"><svg aria-hidden="true"><use href="#i-cache"/></svg></span><b>Cache</b><small></small></button>
+    <button type="button" class="node" data-node="quad9"><span class="disc"><svg aria-hidden="true"><use href="#i-quad9"/></svg></span><b>Quad9</b><small></small></button>
+    <button type="button" class="node" data-node="blocked"><span class="disc"></span><b>Blocked</b><small></small></button>
+    <button type="button" class="node" data-node="router"><span class="disc"><svg aria-hidden="true"><use href="#i-router"/></svg></span><b>Network DNS</b><small></small></button>
+  </section>
+
+  <section id="inspector" class="inspector" aria-labelledby="ins-title">
+    <header>
+      <div>
+        <h2 id="ins-title" tabindex="-1"></h2>
+        <p id="ins-about"></p>
+      </div>
+      <button id="ins-close" type="button" class="icon-btn" aria-label="Clear trace" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <form id="add" class="add" novalidate hidden>
+      <input id="add-name" type="text" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit" class="btn">Add</button>
+      <p id="add-error" class="field-error" role="alert"></p>
+    </form>
+    <div id="ins-body" class="body" tabindex="-1"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"><span></span><button type="button" class="btn quiet" hidden>Undo</button></div>
+<noscript>Sinkhole needs JavaScript.</noscript>
+</body>
+</html>

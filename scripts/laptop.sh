@@ -15,7 +15,7 @@ set -eu
 
 LABEL=dev.nickyuryev.dns-sinkhole
 BIN=/usr/local/bin/dns-sinkhole
-STATE="/Library/Application Support/dns-sinkhole"
+STATE=${SINKHOLE_STATE:-"/Library/Application Support/dns-sinkhole"} # overridden only in tests
 USERDIR="$STATE/user" # owned by you: the allowlist and your saved DNS settings
 PLIST=/Library/LaunchDaemons/$LABEL.plist
 LOG=/Library/Logs/dns-sinkhole.log
@@ -41,7 +41,7 @@ install_() {
 	owner=${SUDO_USER:?run with sudo from your own account}
 	mkdir -p /usr/local/bin "$USERDIR"
 	install -m 755 "$here/bin/sinkhole" "$BIN"
-	touch "$USERDIR/allowlist.txt"
+	touch "$USERDIR/allowlist.txt" "$USERDIR/blocklist.txt"
 	chown -R "$owner" "$USERDIR"
 	cat >"$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -54,6 +54,7 @@ install_() {
 		<string>--metrics-listen=$METRICS</string>
 		<string>--list-cache=$STATE/blocklist.cache</string>
 		<string>--allowlist=$USERDIR/allowlist.txt</string>
+		<string>--custom-blocklist=$USERDIR/blocklist.txt</string>
 	</array>
 	<key>RunAtLoad</key><true/>
 	<key>KeepAlive</key><true/>

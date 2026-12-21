@@ -23,6 +23,7 @@ type Server struct {
 	lists    *Lists
 	cache    *Cache
 	upstream Upstream
+	recent   recentLog
 }
 
 func NewServer(cfg Config, lists *Lists, up Upstream) *Server {
@@ -45,8 +46,14 @@ func (s *Server) handle(w dns.ResponseWriter, req *dns.Msg) {
 func (s *Server) Resolve(ctx context.Context, req *dns.Msg) *dns.Msg {
 	start := time.Now()
 	status, qtype := "upstream", "unknown"
+	var name, cname string
+	var allowed bool
 	defer func() {
-		queryLatency.WithLabelValues(status, qtype).Observe(time.Since(start).Seconds())
+		took := time.Since(start)
+		queryLatency.WithLabelValues(status, qtype).Observe(took.Seconds())
+		if name != "" {
+			s.recent.add(lookup{At: start.UnixMilli(), Name: name, Type: qtype, Status: status, Allowed: allowed, CNAME: cname, Micros: took.Microseconds()})
+		}
 	}()
 
 	// RFC allows multiple questions, but no real resolver uses them.
@@ -60,12 +67,12 @@ func (s *Server) Resolve(ctx context.Context, req *dns.Msg) *dns.Msg {
 		status = "refused"
 		return rcode(req, dns.RcodeRefused)
 	}
-	name := strings.TrimSuffix(strings.ToLower(q.Name), ".")
+	name = strings.TrimSuffix(strings.ToLower(q.Name), ".")
 	if _, ok := forcedNXDomain[name]; ok {
 		status = "block"
 		return rcode(req, dns.RcodeNameError)
 	}
-	allowed := s.lists.Allowed(name)
+	allowed = s.lists.Allowed(name)
 	// The block check comes before the cache, so a list change applies at once.
 	if !allowed && s.lists.Blocked(name) {
 		status = "block"
@@ -95,7 +102,7 @@ func (s *Server) Resolve(ctx context.Context, req *dns.Msg) *dns.Msg {
 	if !allowed {
 		for _, rr := range resp.Answer {
 			if c, ok := rr.(*dns.CNAME); ok && !s.lists.Allowed(c.Target) && s.lists.Blocked(c.Target) {
-				status = "block_cname"
+				status, cname = "block_cname", strings.TrimSuffix(strings.ToLower(c.Target), ".")
 				s.logf("block %s (cname %s)", name, c.Target)
 				return blocked(req)
 			}
