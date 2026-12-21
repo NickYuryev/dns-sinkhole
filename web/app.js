@@ -11,7 +11,7 @@ let recent = [];        // lookups, newest first
 let boot = 0, seq = 0;  // the daemon run we follow, and how far we have read
 let picked = 'mac';
 let traced = null;      // the last trace result, while it is on show
-let busy = false;       // an on/off change is in progress
+let busy = '';          // what an on/off change in progress is called
 let powerError = '';
 let drawn = 0;          // when the rows were last built
 let held = false;       // rows changed while the pointer or focus was on them
@@ -102,12 +102,12 @@ function render(lost) {
   const power = $('power');
   document.body.dataset.power = state ? (s.on ? 'on' : 'off') : 'unknown';
   power.setAttribute('aria-checked', String(!!s.on));
-  power.setAttribute('aria-busy', String(busy));
-  power.classList.toggle('busy', busy);
-  power.disabled = busy || !usable;
+  power.setAttribute('aria-busy', String(!!busy));
+  power.classList.toggle('busy', !!busy);
+  power.disabled = !!busy || !usable;
 
   let title = 'Not available', sub = '', notice = powerError;
-  if (busy) { title = s.on ? 'Turning off…' : 'Turning on…'; sub = 'Updating this Mac’s DNS settings.'; }
+  if (busy) { title = busy; sub = 'Updating this Mac’s DNS settings.'; }
   else if (s.on) { title = 'Blocking is on'; sub = 'Ads and trackers are blocked on this Mac.'; }
   else if (usable) { title = 'Blocking is off'; sub = 'Click to block ads and trackers.'; }
   else if (state) { title = s.installed ? 'Service stopped' : 'Not set up yet'; sub = s.installed ? 'The background service isn’t running.' : 'Install the background service first.'; }
@@ -462,12 +462,12 @@ for (const k in nodes) nodes[k].addEventListener('click', () => {
 $('power').addEventListener('click', async (e) => {
   if (busy || !state) return;
   const on = !state.on;
-  busy = true; powerError = '';
+  busy = on ? 'Turning on…' : 'Turning off…'; powerError = '';
   render();
   try { await api('power', { on }); } catch (e) { powerError = message(e); }
   // Show what macOS ended up with, not what we asked for.
   try { const now = await api('state?since=' + seq); takeRecent(now.daemon); state = now; } catch { /* the next poll reports it */ }
-  busy = false;
+  busy = '';
   render();
   if (!e.detail && document.activeElement === document.body) $('power').focus({ preventScroll: true }); // keyboard use only
   poll();
